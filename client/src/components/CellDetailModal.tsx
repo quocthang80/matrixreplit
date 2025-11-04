@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Sparkles } from "lucide-react";
+import GenerateQuestionsModal from "./GenerateQuestionsModal";
 
 interface CellData {
   multipleChoice: number;
@@ -37,6 +39,7 @@ export default function CellDetailModal({
   onSave,
 }: CellDetailModalProps) {
   const [data, setData] = useState<CellData>(cellData);
+  const [showGenerateModal, setShowGenerateModal] = useState(false);
 
   useEffect(() => {
     setData(cellData);
@@ -158,20 +161,35 @@ export default function CellDetailModal({
         <DialogFooter className="gap-2">
           <Button
             variant="outline"
+            onClick={() => setShowGenerateModal(true)}
+            data-testid="button-ai-generate"
+            disabled={totalQuestions === 0}
+          >
+            <Sparkles className="mr-2 h-4 w-4" />
+            Sinh câu hỏi AI
+          </Button>
+          <div className="flex-1" />
+          <Button
+            variant="outline"
             onClick={onClose}
             data-testid="button-cancel-cell"
-            className="hover-elevate active-elevate-2"
           >
             Hủy
           </Button>
           <Button
             onClick={handleSave}
             data-testid="button-save-cell"
-            className="hover-elevate active-elevate-2"
           >
             Lưu
           </Button>
         </DialogFooter>
+        <GenerateQuestionsModal
+          open={showGenerateModal}
+          onClose={() => setShowGenerateModal(false)}
+          topic={topic}
+          level={level}
+          cellData={data}
+        />
       </DialogContent>
     </Dialog>
   );

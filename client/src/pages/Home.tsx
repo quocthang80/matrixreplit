@@ -8,6 +8,7 @@ import TopicModal from "@/components/TopicModal";
 import ScoreSettingsModal from "@/components/ScoreSettingsModal";
 import CellDetailModal from "@/components/CellDetailModal";
 import { useToast } from "@/hooks/use-toast";
+import { exportToExcel, saveToFirebase, loadFromFirebase } from "@/lib/api";
 
 interface CellData {
   multipleChoice: number;
@@ -120,12 +121,32 @@ export default function Home() {
     });
   };
 
-  const handleExportExcel = () => {
-    toast({
-      title: "Thông báo",
-      description: "Chức năng xuất Excel đang được phát triển",
-    });
-    // TODO: Implement Excel export
+  const handleExportExcel = async () => {
+    try {
+      const matrixData = {
+        name: "Ma trận đề kiểm tra",
+        topics,
+        cells,
+        scoreSettings,
+      };
+      const blob = await exportToExcel(matrixData);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `matrix-${new Date().toISOString().split('T')[0]}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast({
+        title: "Thành công",
+        description: "Đã xuất ma trận ra file Excel",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Lỗi",
+        description: error.message || "Không thể xuất file Excel",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleImportMatrix = () => {
@@ -160,20 +181,59 @@ export default function Home() {
     input.click();
   };
 
-  const handleSaveCloud = () => {
-    toast({
-      title: "Thông báo",
-      description: "Chức năng lưu lên Cloud đang được phát triển",
-    });
-    // TODO: Implement Firebase save
+  const handleSaveCloud = async () => {
+    try {
+      const userId = "user_demo";
+      const matrixData = {
+        name: "Ma trận đề kiểm tra",
+        topics,
+        cells,
+        scoreSettings,
+        timestamp: new Date().toISOString(),
+      };
+      const matrixId = await saveToFirebase(userId, matrixData);
+      toast({
+        title: "Thành công",
+        description: `Đã lưu ma trận lên Cloud (ID: ${matrixId.substring(0, 8)}...)`,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Lỗi",
+        description: error.message || "Không thể lưu lên Cloud. Vui lòng kiểm tra cấu hình Firebase.",
+        variant: "destructive",
+      });
+    }
   };
 
-  const handleLoadCloud = () => {
-    toast({
-      title: "Thông báo",
-      description: "Chức năng mở từ Cloud đang được phát triển",
-    });
-    // TODO: Implement Firebase load
+  const handleLoadCloud = async () => {
+    try {
+      const userId = "user_demo";
+      const matrices = await loadFromFirebase(userId);
+      
+      if (matrices.length === 0) {
+        toast({
+          title: "Thông báo",
+          description: "Không tìm thấy ma trận nào trên Cloud",
+        });
+        return;
+      }
+
+      const latestMatrix = matrices[0];
+      setTopics(latestMatrix.topics || []);
+      setCells(latestMatrix.cells || {});
+      setScoreSettings(latestMatrix.scoreSettings || { knowledge: 40, comprehension: 40, application: 20 });
+      
+      toast({
+        title: "Thành công",
+        description: "Đã tải ma trận từ Cloud",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Lỗi",
+        description: error.message || "Không thể tải từ Cloud. Vui lòng kiểm tra cấu hình Firebase.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleClearAll = () => {

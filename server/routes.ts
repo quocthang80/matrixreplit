@@ -8,6 +8,7 @@ import { generateQuestions, type GenerateQuestionsRequest } from "./lib/gemini";
 import { exportMatrixToExcel } from "./lib/excel";
 import {
   initializeFirebase,
+  isFirebaseInitialized,
   saveMatrixToFirebase,
   loadMatricesFromFirebase,
   getMatrixFromFirebase,
@@ -95,16 +96,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ questions });
     } catch (error: any) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
+        return res.status(400).json({ error: "Invalid request data", details: error.errors });
       }
-      res.status(500).json({ error: error.message });
+      console.error("Question generation error:", error);
+      res.status(500).json({ error: "Failed to generate questions. Please check your GEMINI_API_KEY configuration." });
     }
   });
 
   // Export to Excel
   app.post("/api/export/excel", async (req, res) => {
     try {
-      const data = req.body;
+      const exportSchema = z.object({
+        name: z.string(),
+        topics: z.array(z.string()),
+        cells: z.record(z.object({
+          multipleChoice: z.number(),
+          trueFalse: z.number(),
+          essay: z.number(),
+        })),
+        scoreSettings: scoreSettingsSchema,
+      });
+
+      const data = exportSchema.parse(req.body);
       const buffer = await exportMatrixToExcel(data);
       
       res.setHeader(
@@ -117,12 +130,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
       res.send(buffer);
     } catch (error: any) {
-      res.status(500).json({ error: error.message });
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid request data", details: error.errors });
+      }
+      console.error("Excel export error:", error);
+      res.status(500).json({ error: "Failed to export Excel file" });
     }
   });
 
   // Firebase Cloud Operations
   app.post("/api/firebase/save", async (req, res) => {
+    if (!isFirebaseInitialized()) {
+      return res.status(503).json({ 
+        error: "Firebase not configured. Please add FIREBASE_SERVICE_ACCOUNT environment variable to use cloud storage features." 
+      });
+    }
+
     try {
       const { userId, matrixData } = req.body;
       if (!userId || !matrixData) {
@@ -132,20 +155,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const matrixId = await saveMatrixToFirebase(userId, matrixData);
       res.json({ matrixId, message: "Matrix saved to Firebase successfully" });
     } catch (error: any) {
-      res.status(500).json({ error: error.message });
+      console.error("Firebase save error:", error);
+      res.status(500).json({ error: "Failed to save to cloud storage" });
     }
   });
 
   app.get("/api/firebase/load/:userId", async (req, res) => {
+    if (!isFirebaseInitialized()) {
+      return res.status(503).json({ 
+        error: "Firebase not configured. Please add FIREBASE_SERVICE_ACCOUNT environment variable to use cloud storage features." 
+      });
+    }
+
     try {
       const matrices = await loadMatricesFromFirebase(req.params.userId);
       res.json(matrices);
     } catch (error: any) {
-      res.status(500).json({ error: error.message });
+      console.error("Firebase load error:", error);
+      res.status(500).json({ error: "Failed to load from cloud storage" });
     }
   });
 
   app.get("/api/firebase/matrix/:matrixId", async (req, res) => {
+    if (!isFirebaseInitialized()) {
+      return res.status(503).json({ 
+        error: "Firebase not configured. Please add FIREBASE_SERVICE_ACCOUNT environment variable to use cloud storage features." 
+      });
+    }
+
     try {
       const matrix = await getMatrixFromFirebase(req.params.matrixId);
       if (!matrix) {
@@ -153,26 +190,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       res.json(matrix);
     } catch (error: any) {
-      res.status(500).json({ error: error.message });
+      console.error("Firebase get error:", error);
+      res.status(500).json({ error: "Failed to retrieve from cloud storage" });
     }
   });
 
   app.put("/api/firebase/matrix/:matrixId", async (req, res) => {
+    if (!isFirebaseInitialized()) {
+      return res.status(503).json({ 
+        error: "Firebase not configured. Please add FIREBASE_SERVICE_ACCOUNT environment variable to use cloud storage features." 
+      });
+    }
+
     try {
       const { matrixData } = req.body;
       await updateMatrixInFirebase(req.params.matrixId, matrixData);
       res.json({ message: "Matrix updated in Firebase successfully" });
     } catch (error: any) {
-      res.status(500).json({ error: error.message });
+      console.error("Firebase update error:", error);
+      res.status(500).json({ error: "Failed to update cloud storage" });
     }
   });
 
   app.delete("/api/firebase/matrix/:matrixId", async (req, res) => {
+    if (!isFirebaseInitialized()) {
+      return res.status(503).json({ 
+        error: "Firebase not configured. Please add FIREBASE_SERVICE_ACCOUNT environment variable to use cloud storage features." 
+      });
+    }
+
     try {
       await deleteMatrixFromFirebase(req.params.matrixId);
       res.status(204).send();
     } catch (error: any) {
-      res.status(500).json({ error: error.message });
+      console.error("Firebase delete error:", error);
+      res.status(500).json({ error: "Failed to delete from cloud storage" });
     }
   });
 

@@ -30,6 +30,10 @@ export function initializeFirebase() {
   }
 }
 
+export function isFirebaseInitialized(): boolean {
+  return firebaseInitialized;
+}
+
 export function getFirestore() {
   if (!firebaseInitialized) {
     throw new Error("Firebase not initialized. Please configure FIREBASE_SERVICE_ACCOUNT.");
