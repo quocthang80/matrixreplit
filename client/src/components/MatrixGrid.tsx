@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Card } from "@/components/ui/card";
 
 interface CellData {
@@ -54,8 +55,8 @@ export default function MatrixGrid({ topics, cells, onCellClick }: MatrixGridPro
 
           {/* Matrix cells */}
           {topics.map((topic, topicIdx) => (
-            <>
-              <div key={`topic-${topicIdx}`} className="font-medium text-sm p-4 bg-card rounded-md border border-card-border">
+            <Fragment key={`row-${topicIdx}`}>
+              <div className="font-medium text-sm p-4 bg-card rounded-md border border-card-border">
                 {topic}
               </div>
               {LEVELS.map((_, levelIdx) => {
@@ -91,7 +92,7 @@ export default function MatrixGrid({ topics, cells, onCellClick }: MatrixGridPro
                   </Card>
                 );
               })}
-            </>
+            </Fragment>
           ))}
         </div>
       </div>

@@ -52,12 +52,15 @@ export default function CellDetailModal({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg" aria-describedby="cell-detail-description">
         <DialogHeader>
           <DialogTitle>
             Chi tiết: {topic} - {level}
           </DialogTitle>
         </DialogHeader>
+        <p id="cell-detail-description" className="sr-only">
+          Thiết lập số lượng câu hỏi cho ô ma trận
+        </p>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
             <Label htmlFor="multiple-choice">
